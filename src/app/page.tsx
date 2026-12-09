@@ -23,6 +23,7 @@ import { QuickActions } from "../components/dashboard/quick-actions";
 import { SystemStatus } from "../components/dashboard/system-status";
 
 import type { NavigationId } from "../types/navigation";
+import { useProducts } from "@/hooks/use-products";
 
 const statistics: StatItem[] = [
   {
@@ -63,6 +64,8 @@ export default function Home() {
   const [activeItem, setActiveItem] =
     useState<NavigationId>("Dashboard");
 
+  const { products, loading, error } = useProducts();
+
   return (
     <div className="min-h-screen bg-[#f3f6fc] text-[#10213f]">
       <Sidebar
@@ -81,8 +84,21 @@ export default function Home() {
 
           <section className="mt-6 grid grid-cols-1 gap-5 xl:grid-cols-[1.65fr_1fr]">
             <MovementChart />
-            <RecentAddresses />
+
+            <RecentAddresses
+              products={products}
+              loading={loading}
+            />
           </section>
+
+          {error && (
+            <p
+              role="alert"
+              className="mt-3 text-sm text-red-600"
+            >
+              {error}
+            </p>
+          )}
 
           <section className="mt-6 grid grid-cols-1 gap-5 xl:grid-cols-[1.65fr_1fr]">
             <QuickActions />
