@@ -22,6 +22,8 @@ import { RecentAddresses } from "../components/dashboard/recent-addresses";
 import { QuickActions } from "../components/dashboard/quick-actions";
 import { SystemStatus } from "../components/dashboard/system-status";
 
+import { ProductManagement } from "../components/products/product-management";
+
 import type { NavigationId } from "../types/navigation";
 import { useProducts } from "@/hooks/use-products";
 
@@ -64,7 +66,14 @@ export default function Home() {
   const [activeItem, setActiveItem] =
     useState<NavigationId>("Dashboard");
 
-  const { products, loading, error } = useProducts();
+  const {
+    products,
+    loading,
+    error,
+    addProduct,
+    editProduct,
+    removeProduct,
+  } = useProducts();
 
   return (
     <div className="min-h-screen bg-[#f3f6fc] text-[#10213f]">
@@ -78,32 +87,45 @@ export default function Home() {
         <MobileHeader />
 
         <main className="mx-auto max-w-[1600px] px-3 pb-28 pt-5 sm:px-5 lg:px-7 lg:pb-8">
-          <WelcomeBanner />
-
-          <Statistics statistics={statistics} />
-
-          <section className="mt-6 grid grid-cols-1 gap-5 xl:grid-cols-[1.65fr_1fr]">
-            <MovementChart />
-
-            <RecentAddresses
+          {activeItem === "Produtos" ? (
+            <ProductManagement
               products={products}
               loading={loading}
+              error={error}
+              addProduct={addProduct}
+              editProduct={editProduct}
+              removeProduct={removeProduct}
             />
-          </section>
+          ) : (
+            <>
+              <WelcomeBanner />
 
-          {error && (
-            <p
-              role="alert"
-              className="mt-3 text-sm text-red-600"
-            >
-              {error}
-            </p>
+              <Statistics statistics={statistics} />
+
+              <section className="mt-6 grid grid-cols-1 gap-5 xl:grid-cols-[1.65fr_1fr]">
+                <MovementChart />
+
+                <RecentAddresses
+                  products={products}
+                  loading={loading}
+                />
+              </section>
+
+              {error && (
+                <p
+                  role="alert"
+                  className="mt-3 text-sm text-red-600"
+                >
+                  {error}
+                </p>
+              )}
+
+              <section className="mt-6 grid grid-cols-1 gap-5 xl:grid-cols-[1.65fr_1fr]">
+                <QuickActions />
+                <SystemStatus />
+              </section>
+            </>
           )}
-
-          <section className="mt-6 grid grid-cols-1 gap-5 xl:grid-cols-[1.65fr_1fr]">
-            <QuickActions />
-            <SystemStatus />
-          </section>
         </main>
       </div>
 
