@@ -18,15 +18,20 @@ import type {
 
 export function useProducts() {
   const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [searchResults, setSearchResults] = useState<Product[]>([]);
 
-  const fetchProducts = useCallback(async (search?: string) => {
+  const [loading, setLoading] = useState(true);
+  const [searchLoading, setSearchLoading] = useState(false);
+
+  const [error, setError] = useState<string | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
+
+  const fetchProducts = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
 
-      const data = await getProducts(search);
+      const data = await getProducts();
 
       setProducts(data);
     } catch {
@@ -36,7 +41,7 @@ export function useProducts() {
     }
   }, []);
 
-useEffect(() => {
+ useEffect(() => {
   let isActive = true;
 
   getProducts()
@@ -60,6 +65,25 @@ useEffect(() => {
     isActive = false;
   };
 }, []);
+  const searchProducts = async (search: string) => {
+    try {
+      setSearchLoading(true);
+      setSearchError(null);
+
+      const data = await getProducts(search);
+
+      setSearchResults(data);
+
+      return data;
+    } catch {
+      setSearchResults([]);
+      setSearchError("Não foi possível realizar a pesquisa.");
+
+      return [];
+    } finally {
+      setSearchLoading(false);
+    }
+  };
 
   const addProduct = async (data: CreateProductData) => {
     try {
@@ -107,14 +131,13 @@ useEffect(() => {
     }
   };
 
-  const searchProducts = async (search: string) => {
-    await fetchProducts(search);
-  };
-
   return {
     products,
+    searchResults,
     loading,
+    searchLoading,
     error,
+    searchError,
     fetchProducts,
     searchProducts,
     addProduct,
@@ -122,4 +145,3 @@ useEffect(() => {
     removeProduct,
   };
 }
-

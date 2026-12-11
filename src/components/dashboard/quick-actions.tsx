@@ -1,4 +1,6 @@
 
+"use client";
+
 import {
   ArrowDownToLine,
   FileText,
@@ -7,16 +9,28 @@ import {
   Zap,
 } from "lucide-react";
 
-export function QuickActions() {
+import { Button } from "@/components/ui/button";
+
+interface QuickActionsProps {
+  onCreateProduct: () => void;
+  onViewStock: () => void;
+}
+
+export function QuickActions({
+  onCreateProduct,
+  onViewStock,
+}: QuickActionsProps) {
   const actions = [
     {
       label: "Cadastrar Produto",
       icon: Plus,
       primary: true,
+      onClick: onCreateProduct,
     },
     {
       label: "Consultar Estoque",
       icon: Search,
+      onClick: onViewStock,
     },
     {
       label: "Gerar Relatório",
@@ -47,14 +61,26 @@ export function QuickActions() {
         {actions.map((action) => {
           const Icon = action.icon;
 
-          return (
+          const className = `flex items-center gap-2 rounded-full px-4 py-3 text-sm font-semibold ${
+            action.primary
+              ? "bg-[#0969e8] text-white hover:bg-[#0758c7]"
+              : "bg-[#e8efff] text-[#0646a3] hover:bg-[#dce7ff]"
+          }`;
+
+          return action.onClick ? (
+            <Button
+              key={action.label}
+              type="button"
+              onClick={action.onClick}
+              className={className}
+            >
+              <Icon size={21} aria-hidden="true" />
+              {action.label}
+            </Button>
+          ) : (
             <div
               key={action.label}
-              className={`flex items-center gap-2 rounded-full px-4 py-3 text-sm font-semibold ${
-                action.primary
-                  ? "bg-[#0969e8] text-white"
-                  : "bg-[#e8efff] text-[#0646a3]"
-              }`}
+              className={className}
             >
               <Icon size={21} aria-hidden="true" />
               {action.label}

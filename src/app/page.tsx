@@ -23,6 +23,7 @@ import { QuickActions } from "../components/dashboard/quick-actions";
 import { SystemStatus } from "../components/dashboard/system-status";
 
 import { ProductManagement } from "../components/products/product-management";
+import { StockManagement } from "../components/products/stock-management";
 
 import type { NavigationId } from "../types/navigation";
 import { useProducts } from "@/hooks/use-products";
@@ -66,14 +67,38 @@ export default function Home() {
   const [activeItem, setActiveItem] =
     useState<NavigationId>("Dashboard");
 
+  const [searchValue, setSearchValue] = useState("");
+  const [hasSearched, setHasSearched] = useState(false);
+
   const {
     products,
+    searchResults,
     loading,
+    searchLoading,
     error,
+    searchError,
+    searchProducts,
     addProduct,
     editProduct,
     removeProduct,
   } = useProducts();
+
+  function handleSearchChange(value: string) {
+    setSearchValue(value);
+    setHasSearched(false);
+  }
+
+  async function handleSearch() {
+    const search = searchValue.trim();
+
+    if (!search) {
+      setHasSearched(false);
+      return;
+    }
+
+    await searchProducts(search);
+    setHasSearched(true);
+  }
 
   return (
     <div className="min-h-screen bg-[#f3f6fc] text-[#10213f]">
@@ -83,8 +108,23 @@ export default function Home() {
       />
 
       <div className="min-h-screen lg:pl-[260px]">
-        <DesktopHeader />
-        <MobileHeader />
+        <DesktopHeader
+          searchValue={searchValue}
+          onSearchChange={handleSearchChange}
+          onSearch={handleSearch}
+          products={searchResults}
+          loading={searchLoading}
+          hasSearched={hasSearched}
+        />
+
+        <MobileHeader
+          searchValue={searchValue}
+          onSearchChange={handleSearchChange}
+          onSearch={handleSearch}
+          products={searchResults}
+          loading={searchLoading}
+          hasSearched={hasSearched}
+        />
 
         <main className="mx-auto max-w-[1600px] px-3 pb-28 pt-5 sm:px-5 lg:px-7 lg:pb-8">
           {activeItem === "Produtos" ? (
@@ -95,6 +135,16 @@ export default function Home() {
               addProduct={addProduct}
               editProduct={editProduct}
               removeProduct={removeProduct}
+            />
+          ) : activeItem === "Estoque" ? (
+            <StockManagement
+              products={products}
+              searchResults={searchResults}
+              loading={loading}
+              searchLoading={searchLoading}
+              error={error}
+              searchError={searchError}
+              searchProducts={searchProducts}
             />
           ) : (
             <>
@@ -121,7 +171,11 @@ export default function Home() {
               )}
 
               <section className="mt-6 grid grid-cols-1 gap-5 xl:grid-cols-[1.65fr_1fr]">
-                <QuickActions />
+                <QuickActions
+                  onCreateProduct={() => setActiveItem("Produtos")}
+                  onViewStock={() => setActiveItem("Estoque")}
+                />
+
                 <SystemStatus />
               </section>
             </>
