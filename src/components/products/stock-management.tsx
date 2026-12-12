@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   Boxes,
   CheckCircle2,
@@ -51,6 +50,73 @@ interface StockManagementProps {
 
 const ITEMS_PER_PAGE = 10;
 
+function formatSearchValue(value: string): string {
+  const uppercaseValue = value.toUpperCase();
+  const normalized = uppercaseValue.replace(/[\s,-]/g, "");
+
+  if (!normalized) return "";
+
+  const sector = normalized.charAt(0);
+  const remainder = normalized.slice(1);
+
+  if (sector === "G" || sector === "J") {
+    if (!/^\d{0,2}[ED]?$/.test(remainder)) {
+      return uppercaseValue;
+    }
+
+    const hasEnding = /[ED]$/.test(remainder);
+    const digits = hasEnding ? remainder.slice(0, -1) : remainder;
+    const ending = hasEnding ? remainder.slice(-1) : "";
+
+    return [sector, digits, ending].filter(Boolean).join("-");
+  }
+
+  if (!/^[A-FHIK]$/.test(sector)) {
+    return uppercaseValue;
+  }
+
+  if (!/^\d{0,5}$/.test(remainder)) {
+    return uppercaseValue;
+  }
+
+  const parts = [sector];
+
+  if (remainder.length > 0) {
+    parts.push(remainder.slice(0, 2));
+  }
+
+  if (remainder.length > 2) {
+    parts.push(remainder.slice(2, 4));
+  }
+
+  if (remainder.length > 4) {
+    parts.push(remainder.slice(4, 5));
+  }
+
+  return parts.join("-");
+}
+
+function getCursorPosition(
+  formattedValue: string,
+  characterCount: number,
+): number {
+  if (characterCount === 0) return 0;
+
+  let currentCount = 0;
+
+  for (let index = 0; index < formattedValue.length; index++) {
+    if (/[A-Z0-9]/.test(formattedValue[index])) {
+      currentCount++;
+    }
+
+    if (currentCount === characterCount) {
+      return index + 1;
+    }
+  }
+
+  return formattedValue.length;
+}
+
 function getPageNumbers(currentPage: number, totalPages: number) {
   if (totalPages <= 5) {
     return Array.from({ length: totalPages }, (_, index) => index + 1);
@@ -95,6 +161,8 @@ export function StockManagement({
   const [hasSearched, setHasSearched] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
   const displayedProducts = hasSearched ? searchResults : products;
 
   const availableProducts = displayedProducts.filter(
@@ -121,6 +189,34 @@ export function StockManagement({
 
   const pageNumbers = getPageNumbers(safeCurrentPage, totalPages);
 
+  function handleSearchChange(value: string) {
+    const input = searchInputRef.current;
+
+    const cursorPosition = input?.selectionStart ?? value.length;
+
+    const charactersBeforeCursor = value
+      .slice(0, cursorPosition)
+      .replace(/[^a-zA-Z0-9]/g, "").length;
+
+    const formattedValue = formatSearchValue(value);
+
+    setSearchValue(formattedValue);
+
+    requestAnimationFrame(() => {
+      if (!searchInputRef.current) return;
+
+      const newCursorPosition = getCursorPosition(
+        formattedValue,
+        charactersBeforeCursor,
+      );
+
+      searchInputRef.current.setSelectionRange(
+        newCursorPosition,
+        newCursorPosition,
+      );
+    });
+  }
+
   async function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -135,6 +231,7 @@ export function StockManagement({
 
     await searchProducts(search);
     setHasSearched(true);
+    setSearchValue("");
   }
 
   function handleClearSearch() {
@@ -162,6 +259,7 @@ export function StockManagement({
               <p className="text-sm text-slate-500">
                 Total de produtos
               </p>
+
               <p className="mt-2 text-2xl font-bold text-[#10213f]">
                 {displayedProducts.length}
               </p>
@@ -179,6 +277,7 @@ export function StockManagement({
               <p className="text-sm text-slate-500">
                 Produtos disponíveis
               </p>
+
               <p className="mt-2 text-2xl font-bold text-emerald-600">
                 {availableProducts}
               </p>
@@ -196,6 +295,7 @@ export function StockManagement({
               <p className="text-sm text-slate-500">
                 Produtos indisponíveis
               </p>
+
               <p className="mt-2 text-2xl font-bold text-red-600">
                 {unavailableProducts}
               </p>
@@ -238,8 +338,11 @@ export function StockManagement({
               />
 
               <Input
+                ref={searchInputRef}
                 value={searchValue}
-                onChange={(event) => setSearchValue(event.target.value)}
+                onChange={(event) =>
+                  handleSearchChange(event.target.value)
+                }
                 placeholder="Buscar por SKU, endereço ou produto..."
                 className="h-11 border-[#dce4f0] pl-10"
               />
@@ -296,7 +399,7 @@ export function StockManagement({
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
+              <div className="hidden lg:block">
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-slate-50 hover:bg-slate-50">
@@ -331,9 +434,7 @@ export function StockManagement({
                                   : "border-transparent bg-red-100 text-red-700 hover:bg-red-100"
                               }
                             >
-                              {available
-                                ? "Disponível"
-                                : "Produto indisponível"}
+                              {available ? "Disponível" : "Indisponível"}
                             </Badge>
                           </TableCell>
                         </TableRow>
@@ -343,10 +444,80 @@ export function StockManagement({
                 </Table>
               </div>
 
+              <div className="space-y-3 lg:hidden">
+                {currentProducts.map((product) => {
+                  const available = product.quantity > 0;
+
+                  return (
+                    <Card
+                      key={product._id}
+                      className="rounded-xl border-[#e3e9f2] shadow-sm transition-colors hover:border-blue-200"
+                    >
+                      <CardContent className="p-4">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          <div>
+                            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                              SKU
+                            </p>
+
+                            <p className="mt-1 break-all text-sm font-bold text-[#10213f]">
+                              {product.sku}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                              Endereço
+                            </p>
+
+                            <p className="mt-1 text-sm font-semibold text-[#10213f]">
+                              {product.address}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                              Quantidade
+                            </p>
+
+                            <p className="mt-1 text-sm font-semibold text-[#10213f]">
+                              {product.quantity}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                              Disponibilidade
+                            </p>
+
+                            <div className="mt-1">
+                              <Badge
+                                className={
+                                  available
+                                    ? "border-transparent bg-emerald-100 text-emerald-700 hover:bg-emerald-100"
+                                    : "border-transparent bg-red-100 text-red-700 hover:bg-red-100"
+                                }
+                              >
+                                {available
+                                  ? "Disponível"
+                                  : "Indisponível"}
+                              </Badge>
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+
               <div className="mt-5 flex flex-col items-center justify-between gap-4 border-t border-[#e3e9f2] pt-4 sm:flex-row">
                 <p className="text-sm text-slate-500">
                   Exibindo {startIndex + 1} a{" "}
-                  {Math.min(startIndex + ITEMS_PER_PAGE, displayedProducts.length)}{" "}
+                  {Math.min(
+                    startIndex + ITEMS_PER_PAGE,
+                    displayedProducts.length,
+                  )}{" "}
                   de {displayedProducts.length} produtos
                 </p>
 
@@ -365,7 +536,9 @@ export function StockManagement({
                           }
                           onClick={(event) => {
                             event.preventDefault();
-                            setCurrentPage((page) => Math.max(1, page - 1));
+                            setCurrentPage((page) =>
+                              Math.max(1, page - 1),
+                            );
                           }}
                         />
                       </PaginationItem>
