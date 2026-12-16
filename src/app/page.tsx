@@ -24,6 +24,7 @@ import { SystemStatus } from "../components/dashboard/system-status";
 
 import { ProductManagement } from "../components/products/product-management";
 import { StockManagement } from "../components/products/stock-management";
+import { ReportsManagement } from "../components/reports/reports-management";
 
 import type { NavigationId } from "../types/navigation";
 import { useProducts } from "@/hooks/use-products";
@@ -146,6 +147,8 @@ export default function Home() {
               searchError={searchError}
               searchProducts={searchProducts}
             />
+          ) : activeItem === "Relatórios" ? (
+            <ReportsManagement />
           ) : (
             <>
               <WelcomeBanner />
@@ -174,6 +177,7 @@ export default function Home() {
                 <QuickActions
                   onCreateProduct={() => setActiveItem("Produtos")}
                   onViewStock={() => setActiveItem("Estoque")}
+                  onGenerateReport={() => setActiveItem("Relatórios")}
                 />
 
                 <SystemStatus />

@@ -15,11 +15,13 @@ import { Button } from "@/components/ui/button";
 interface QuickActionsProps {
   onCreateProduct: () => void;
   onViewStock: () => void;
+  onGenerateReport: () => void;
 }
 
 export function QuickActions({
   onCreateProduct,
   onViewStock,
+  onGenerateReport,
 }: QuickActionsProps) {
   const [activeAction, setActiveAction] = useState("Cadastrar Produto");
 
@@ -37,6 +39,7 @@ export function QuickActions({
     {
       label: "Gerar Relatório",
       icon: FileText,
+      onClick: onGenerateReport,
     },
     {
       label: "Exportar Dados",
