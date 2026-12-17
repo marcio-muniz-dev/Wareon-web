@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
-import { format } from "date-fns";
+import { eachDayOfInterval, format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
 
 import { ReportDateRange } from "./ReportDateRange";
+import { MovementChart } from "@/components/dashboard/movement-chart";
 import { getMovements } from "@/services/movementService";
 import type { Movement } from "@/types/movement";
 
@@ -18,6 +19,7 @@ import {
 } from "@/components/ui/card";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 import {
   Table,
@@ -28,11 +30,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+type ChartView = "quantity" | "address";
+
 export function ReportsManagement() {
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [movements, setMovements] = useState<Movement[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [chartView, setChartView] = useState<ChartView>("quantity");
 
   function handleDateRangeChange(range: DateRange | undefined) {
     setDateRange(range);
@@ -78,6 +83,97 @@ export function ReportsManagement() {
       cancelled = true;
     };
   }, [dateRange?.from, dateRange?.to]);
+
+  // Calcula os dados do gráfico diretamente, sem useMemo.
+  const chartData = (() => {
+    if (!dateRange?.from || !dateRange.to) {
+      return null;
+    }
+
+    const days = eachDayOfInterval({
+      start: dateRange.from,
+      end: dateRange.to,
+    });
+
+    const totalsByDay = new Map<
+      string,
+      {
+        entries: number;
+        exits: number;
+        addressChanges: number;
+      }
+    >();
+
+    days.forEach((day) => {
+      totalsByDay.set(format(day, "yyyy-MM-dd"), {
+        entries: 0,
+        exits: 0,
+        addressChanges: 0,
+      });
+    });
+
+    movements.forEach((movement) => {
+      const dayKey = format(
+        new Date(movement.createdAt),
+        "yyyy-MM-dd",
+      );
+
+      const totals = totalsByDay.get(dayKey);
+
+      if (!totals) {
+        return;
+      }
+
+      switch (movement.type) {
+        case "ENTRY":
+          totals.entries += movement.quantity ?? 0;
+          break;
+
+        case "EXIT":
+          totals.exits += movement.quantity ?? 0;
+          break;
+
+        case "ADDRESS_CHANGE":
+          totals.addressChanges += 1;
+          break;
+      }
+    });
+
+    return {
+      labels: days.map((day) => format(day, "dd/MM")),
+
+      quantitySeries: [
+        {
+          name: "Entradas",
+          color: "#16a34a",
+          values: days.map(
+            (day) =>
+              totalsByDay.get(format(day, "yyyy-MM-dd"))?.entries ?? 0,
+          ),
+        },
+        {
+          name: "Saídas",
+          color: "#dc2626",
+          values: days.map(
+            (day) =>
+              totalsByDay.get(format(day, "yyyy-MM-dd"))?.exits ?? 0,
+          ),
+        },
+      ],
+
+      addressSeries: [
+        {
+          name: "Alterações de endereço",
+          color: "#0969e8",
+          values: days.map(
+            (day) =>
+              totalsByDay.get(format(day, "yyyy-MM-dd"))
+                ?.addressChanges ?? 0,
+          ),
+        },
+      ],
+    };
+  })();
 
   function getMovementBadge(movement: Movement) {
     switch (movement.type) {
@@ -181,10 +277,7 @@ export function ReportsManagement() {
         <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6">
           {!dateRange?.from || !dateRange?.to ? (
             <div className="flex min-h-40 flex-col items-center justify-center rounded-xl border border-dashed border-[#dce4f0] bg-[#f8faff] px-4 py-8 text-center">
-              <FileText
-                size={32}
-                className="text-slate-400"
-              />
+              <FileText size={32} className="text-slate-400" />
 
               <p className="mt-3 text-sm font-semibold text-[#10213f]">
                 Nenhum período selecionado
@@ -208,10 +301,7 @@ export function ReportsManagement() {
             </div>
           ) : movements.length === 0 ? (
             <div className="flex min-h-40 flex-col items-center justify-center rounded-xl border border-dashed border-[#dce4f0] bg-[#f8faff] px-4 py-8 text-center">
-              <FileText
-                size={32}
-                className="text-slate-400"
-              />
+              <FileText size={32} className="text-slate-400" />
 
               <p className="mt-3 text-sm font-semibold text-[#10213f]">
                 Nenhuma movimentação encontrada
@@ -222,7 +312,7 @@ export function ReportsManagement() {
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-[#10213f]">
                   {movements.length} movimentação(ões) encontrada(s)
@@ -233,6 +323,61 @@ export function ReportsManagement() {
                   {format(dateRange.to, "dd/MM/yyyy")}
                 </p>
               </div>
+
+              {chartData && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="text-sm font-semibold text-[#10213f]">
+                      Gráfico de movimentações
+                    </h3>
+
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={
+                          chartView === "quantity"
+                            ? "default"
+                            : "outline"
+                        }
+                        aria-pressed={chartView === "quantity"}
+                        onClick={() => setChartView("quantity")}
+                      >
+                        Quantidade
+                      </Button>
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={
+                          chartView === "address"
+                            ? "default"
+                            : "outline"
+                        }
+                        aria-pressed={chartView === "address"}
+                        onClick={() => setChartView("address")}
+                      >
+                        Endereços
+                      </Button>
+                    </div>
+                  </div>
+
+                  <MovementChart
+                    title={
+                      chartView === "quantity"
+                        ? "Movimentação de Estoque"
+                        : "Alterações de Endereço"
+                    }
+                    labels={chartData.labels}
+                    series={
+                      chartView === "quantity"
+                        ? chartData.quantitySeries
+                        : chartData.addressSeries
+                    }
+                    showPeriodSelector={false}
+                  />
+                </div>
+              )}
 
               <Table className="min-w-[750px]">
                 <TableHeader>
