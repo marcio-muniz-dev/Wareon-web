@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -8,6 +9,7 @@ import type { DateRange } from "react-day-picker";
 
 import { ReportDateRange } from "./ReportDateRange";
 import { MovementChart } from "@/components/dashboard/movement-chart";
+import { MovementReportDownloadButton } from "./movement-report-download-button";
 import { getMovements } from "@/services/movementService";
 import type { Movement } from "@/types/movement";
 
@@ -29,6 +31,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+
+import { MovementReportExcelDownloadButton } from "./movement-report-excel-download-button";
 
 type ChartView = "quantity" | "address";
 
@@ -84,7 +88,6 @@ export function ReportsManagement() {
     };
   }, [dateRange?.from, dateRange?.to]);
 
-  // Calcula os dados do gráfico diretamente, sem useMemo.
   const chartData = (() => {
     if (!dateRange?.from || !dateRange.to) {
       return null;
@@ -313,15 +316,31 @@ export function ReportsManagement() {
             </div>
           ) : (
             <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm font-semibold text-[#10213f]">
                   {movements.length} movimentação(ões) encontrada(s)
                 </p>
 
-                <p className="text-xs text-slate-500">
-                  {format(dateRange.from, "dd/MM/yyyy")} até{" "}
-                  {format(dateRange.to, "dd/MM/yyyy")}
-                </p>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+                  <p className="text-xs text-slate-500">
+                    {format(dateRange.from, "dd/MM/yyyy")} até{" "}
+                    {format(dateRange.to, "dd/MM/yyyy")}
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <MovementReportDownloadButton
+                      movements={movements}
+                      startDate={dateRange.from}
+                      endDate={dateRange.to}
+                    />
+
+                    <MovementReportExcelDownloadButton
+                      movements={movements}
+                      startDate={dateRange.from}
+                      endDate={dateRange.to}
+                    />
+                  </div>
+                </div>
               </div>
 
               {chartData && (
