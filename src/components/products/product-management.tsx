@@ -57,14 +57,6 @@ export function ProductManagement({
         await addProduct(data);
         setSuccessMessage("Produto cadastrado com sucesso!");
       }
-    } catch (error) {
-      setActionError(
-        editingProduct
-          ? "Não foi possível atualizar o produto."
-          : "Não foi possível cadastrar o produto.",
-      );
-
-      throw error;
     } finally {
       setIsSubmitting(false);
     }

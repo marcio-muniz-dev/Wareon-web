@@ -84,7 +84,7 @@ export default function Home() {
     addProduct,
     editProduct,
     removeProduct,
-    fetchProducts,
+    refreshProducts,
   } = useProducts();
 
   const totalStockQuantity = products.reduce(
@@ -428,7 +428,7 @@ export default function Home() {
       <ProductImportDialog
         open={isImportDialogOpen}
         onClose={() => setIsImportDialogOpen(false)}
-        onImported={fetchProducts}
+        onImported={refreshProducts}
       />
     </div>
   );

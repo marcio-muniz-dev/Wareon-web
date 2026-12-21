@@ -30,20 +30,37 @@ export function useProducts() {
     return getProducts();
   }, []);
 
+  const updateProducts = useCallback(
+    async (throwOnError: boolean) => {
+      try {
+        setLoading(true);
+        setError(null);
+
+        const data = await loadProducts();
+
+        setProducts(data);
+      } catch {
+        const message = "Não foi possível carregar os produtos.";
+
+        setError(message);
+
+        if (throwOnError) {
+          throw new Error(message);
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [loadProducts],
+  );
+
   const fetchProducts = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
+    await updateProducts(false);
+  }, [updateProducts]);
 
-      const data = await loadProducts();
-
-      setProducts(data);
-    } catch {
-      setError("Não foi possível carregar os produtos.");
-    } finally {
-      setLoading(false);
-    }
-  }, [loadProducts]);
+  const refreshProducts = useCallback(async () => {
+    await updateProducts(true);
+  }, [updateProducts]);
 
   useEffect(() => {
     let isActive = true;
@@ -101,7 +118,6 @@ export function useProducts() {
 
       return product;
     } catch {
-      setError("Não foi possível cadastrar o produto.");
       throw new Error("Falha ao cadastrar produto.");
     }
   };
@@ -119,7 +135,6 @@ export function useProducts() {
 
       return product;
     } catch {
-      setError("Não foi possível atualizar o produto.");
       throw new Error("Falha ao atualizar produto.");
     }
   };
@@ -132,7 +147,6 @@ export function useProducts() {
 
       await fetchProducts();
     } catch {
-      setError("Não foi possível excluir o produto.");
       throw new Error("Falha ao excluir produto.");
     }
   };
@@ -145,6 +159,7 @@ export function useProducts() {
     error,
     searchError,
     fetchProducts,
+    refreshProducts,
     searchProducts,
     addProduct,
     editProduct,
