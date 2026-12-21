@@ -35,46 +35,12 @@ import { SystemStatus } from "../components/dashboard/system-status";
 
 import { ProductManagement } from "../components/products/product-management";
 import { StockManagement } from "../components/products/stock-management";
+import { ProductImportDialog } from "../components/products/product-import-dialog";
 import { ReportsManagement } from "../components/reports/reports-management";
 
 import type { NavigationId } from "../types/navigation";
 import { useProducts } from "@/hooks/use-products";
 import { getMovements } from "@/services/movementService";
-
-const statistics: StatItem[] = [
-  {
-    title: "Total de Produtos",
-    value: "1.250",
-    trend: "+12%",
-    icon: Package,
-    iconColor: "text-blue-600",
-    iconBackground: "bg-blue-100",
-  },
-  {
-    title: "Itens em Estoque",
-    value: "98.5%",
-    trend: "+2%",
-    icon: Boxes,
-    iconColor: "text-amber-600",
-    iconBackground: "bg-amber-100",
-  },
-  {
-    title: "Setores Ativos",
-    value: "11",
-    detail: "A a K",
-    icon: MapPin,
-    iconColor: "text-blue-600",
-    iconBackground: "bg-blue-100",
-  },
-  {
-    title: "Movimentações Hoje",
-    value: "482",
-    trend: "+8%",
-    icon: CheckCircle2,
-    iconColor: "text-emerald-600",
-    iconBackground: "bg-emerald-100",
-  },
-];
 
 export default function Home() {
   const [activeItem, setActiveItem] =
@@ -82,6 +48,7 @@ export default function Home() {
 
   const [searchValue, setSearchValue] = useState("");
   const [hasSearched, setHasSearched] = useState(false);
+  const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
 
   const [movementChartPeriod, setMovementChartPeriod] =
     useState<MovementChartPeriod>("7");
@@ -104,6 +71,8 @@ export default function Home() {
   const [movementChartError, setMovementChartError] =
     useState<string | null>(null);
 
+  const [todayMovementCount, setTodayMovementCount] = useState(0);
+
   const {
     products,
     searchResults,
@@ -115,7 +84,72 @@ export default function Home() {
     addProduct,
     editProduct,
     removeProduct,
+    fetchProducts,
   } = useProducts();
+
+  const totalStockQuantity = products.reduce(
+    (total, product) => total + product.quantity,
+    0,
+  );
+
+  const activeSectorCount = new Set(
+    products
+      .map((product) =>
+        product.address.trim().charAt(0).toUpperCase(),
+      )
+      .filter((sector) => /^[A-K]$/.test(sector)),
+  ).size;
+
+  const productsUnavailable =
+    products.length === 0 && (loading || Boolean(error));
+
+  const statistics: StatItem[] = [
+    {
+      title: "Total de Produtos",
+      value: productsUnavailable
+        ? loading
+          ? "..."
+          : "—"
+        : products.length.toLocaleString("pt-BR"),
+      icon: Package,
+      iconColor: "text-blue-600",
+      iconBackground: "bg-blue-100",
+    },
+    {
+      title: "Unidades em Estoque",
+      value: productsUnavailable
+        ? loading
+          ? "..."
+          : "—"
+        : totalStockQuantity.toLocaleString("pt-BR"),
+      icon: Boxes,
+      iconColor: "text-amber-600",
+      iconBackground: "bg-amber-100",
+    },
+    {
+      title: "Setores Ativos",
+      value: productsUnavailable
+        ? loading
+          ? "..."
+          : "—"
+        : activeSectorCount.toLocaleString("pt-BR"),
+      detail: productsUnavailable ? undefined : "de 11 possíveis",
+      icon: MapPin,
+      iconColor: "text-blue-600",
+      iconBackground: "bg-blue-100",
+    },
+    {
+      title: "Movimentações Hoje",
+      value: movementChartLoading
+        ? "..."
+        : movementChartError
+          ? "—"
+          : todayMovementCount.toLocaleString("pt-BR"),
+      icon: CheckCircle2,
+      iconColor: "text-emerald-600",
+      iconBackground: "bg-emerald-100",
+    },
+  ];
 
   useEffect(() => {
     if (activeItem !== "Dashboard") {
@@ -147,6 +181,20 @@ export default function Home() {
           return;
         }
 
+        const todayKey = format(today, "yyyy-MM-dd");
+
+        const movementsFromToday = movements.filter((movement) => {
+          const movementDate = new Date(movement.createdAt);
+
+          return (
+            !Number.isNaN(movementDate.getTime()) &&
+            format(movementDate, "yyyy-MM-dd") === todayKey
+          );
+        });
+
+        setTodayMovementCount(movementsFromToday.length);
+        setMovementChartError(null);
+
         const totalsByDay = new Map<string, number>();
 
         days.forEach((day) => {
@@ -161,10 +209,13 @@ export default function Home() {
             return;
           }
 
-          const dayKey = format(
-            new Date(movement.createdAt),
-            "yyyy-MM-dd",
-          );
+          const movementDate = new Date(movement.createdAt);
+
+          if (Number.isNaN(movementDate.getTime())) {
+            return;
+          }
+
+          const dayKey = format(movementDate, "yyyy-MM-dd");
 
           const currentTotal = totalsByDay.get(dayKey);
 
@@ -211,9 +262,26 @@ export default function Home() {
     };
   }, [activeItem, movementChartPeriod]);
 
+  function handleActiveItemChange(item: NavigationId) {
+    if (item === activeItem) {
+      return;
+    }
+
+    if (item === "Dashboard") {
+      setMovementChartLoading(true);
+      setMovementChartError(null);
+    }
+
+    setActiveItem(item);
+  }
+
   function handleMovementChartPeriodChange(
     period: MovementChartPeriod,
   ) {
+    if (period === movementChartPeriod) {
+      return;
+    }
+
     setMovementChartPeriod(period);
     setMovementChartLoading(true);
     setMovementChartError(null);
@@ -240,7 +308,7 @@ export default function Home() {
     <div className="min-h-screen bg-[#f3f6fc] text-[#10213f]">
       <Sidebar
         activeItem={activeItem}
-        setActiveItem={setActiveItem}
+        setActiveItem={handleActiveItemChange}
       />
 
       <div className="min-h-screen lg:pl-[260px]">
@@ -333,9 +401,16 @@ export default function Home() {
 
               <section className="mt-6 grid grid-cols-1 gap-5 xl:grid-cols-[1.65fr_1fr]">
                 <QuickActions
-                  onCreateProduct={() => setActiveItem("Produtos")}
-                  onViewStock={() => setActiveItem("Estoque")}
-                  onGenerateReport={() => setActiveItem("Relatórios")}
+                  onCreateProduct={() =>
+                    handleActiveItemChange("Produtos")
+                  }
+                  onViewStock={() =>
+                    handleActiveItemChange("Estoque")
+                  }
+                  onGenerateReport={() =>
+                    handleActiveItemChange("Relatórios")
+                  }
+                  onImportData={() => setIsImportDialogOpen(true)}
                 />
 
                 <SystemStatus />
@@ -347,7 +422,13 @@ export default function Home() {
 
       <MobileNavigation
         activeItem={activeItem}
-        setActiveItem={setActiveItem}
+        setActiveItem={handleActiveItemChange}
+      />
+
+      <ProductImportDialog
+        open={isImportDialogOpen}
+        onClose={() => setIsImportDialogOpen(false)}
+        onImported={fetchProducts}
       />
     </div>
   );

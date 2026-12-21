@@ -31,7 +31,7 @@ export function StatCard({ stat }: StatCardProps) {
       </div>
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-medium text-[#34435d] sm:text-sm lg:text-base">
+        <p className="line-clamp-2 text-xs font-medium leading-tight text-[#34435d] sm:text-sm lg:text-base">
           {stat.title}
         </p>
 

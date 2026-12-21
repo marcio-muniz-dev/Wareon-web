@@ -26,12 +26,16 @@ export function useProducts() {
   const [error, setError] = useState<string | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
 
+  const loadProducts = useCallback(() => {
+    return getProducts();
+  }, []);
+
   const fetchProducts = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
 
-      const data = await getProducts();
+      const data = await loadProducts();
 
       setProducts(data);
     } catch {
@@ -39,32 +43,34 @@ export function useProducts() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loadProducts]);
 
- useEffect(() => {
-  let isActive = true;
+  useEffect(() => {
+    let isActive = true;
 
-  getProducts()
-    .then((data) => {
-      if (isActive) {
-        setProducts(data);
-      }
-    })
-    .catch(() => {
-      if (isActive) {
-        setError("Não foi possível carregar os produtos.");
-      }
-    })
-    .finally(() => {
-      if (isActive) {
-        setLoading(false);
-      }
-    });
+    loadProducts()
+      .then((data) => {
+        if (isActive) {
+          setProducts(data);
+          setError(null);
+        }
+      })
+      .catch(() => {
+        if (isActive) {
+          setError("Não foi possível carregar os produtos.");
+        }
+      })
+      .finally(() => {
+        if (isActive) {
+          setLoading(false);
+        }
+      });
 
-  return () => {
-    isActive = false;
-  };
-}, []);
+    return () => {
+      isActive = false;
+    };
+  }, [loadProducts]);
+
   const searchProducts = async (search: string) => {
     try {
       setSearchLoading(true);

@@ -3,10 +3,10 @@
 
 import { useState } from "react";
 import {
-  ArrowDownToLine,
   FileText,
   Plus,
   Search,
+  Upload,
   Zap,
 } from "lucide-react";
 
@@ -16,12 +16,14 @@ interface QuickActionsProps {
   onCreateProduct: () => void;
   onViewStock: () => void;
   onGenerateReport: () => void;
+  onImportData?: () => void;
 }
 
 export function QuickActions({
   onCreateProduct,
   onViewStock,
   onGenerateReport,
+  onImportData,
 }: QuickActionsProps) {
   const [activeAction, setActiveAction] = useState("Cadastrar Produto");
 
@@ -42,8 +44,9 @@ export function QuickActions({
       onClick: onGenerateReport,
     },
     {
-      label: "Exportar Dados",
-      icon: ArrowDownToLine,
+      label: "Importar Dados",
+      icon: Upload,
+      onClick: onImportData,
     },
   ];
 
