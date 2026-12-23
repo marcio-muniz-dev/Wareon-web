@@ -1,5 +1,6 @@
+"use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { BarChart3 } from "lucide-react";
 
 export type MovementChartPeriod = "7" | "15" | "30";
@@ -30,6 +31,8 @@ export function MovementChart({
   const chartId = useId();
   const gradientId = `chartFill-${chartId.replace(/:/g, "")}`;
 
+  const [selectedPoint, setSelectedPoint] = useState<number | null>(null);
+
   const defaultPoints: [number, number][] = [
     [60, 145],
     [150, 105],
@@ -42,7 +45,6 @@ export function MovementChart({
 
   const defaultDays = ["Ter", "Qua", "Qui", "Sex", "Sáb", "Dom", "Seg"];
 
-  // Valores padrão para evitar referências undefined.
   const chartLabels: string[] =
     labels && labels.length > 0 ? labels : defaultDays;
 
@@ -108,6 +110,33 @@ export function MovementChart({
       )
     : ["1.000", "750", "500", "250", "0"];
 
+  function shouldShowLabel(index: number, total: number, step: number) {
+    return (
+      index === 0 ||
+      index === total - 1 ||
+      index % step === 0
+    );
+  }
+
+  const desktopLabelStep =
+    period === "30" ? 5 : period === "15" ? 2 : 1;
+
+  // No mobile, mantém todos os rótulos em 7 dias e distribui
+  // cinco rótulos igualmente nos períodos de 15 e 30 dias.
+  const mobileLabelCount =
+    period === "7" ? chartLabels.length : Math.min(5, chartLabels.length);
+
+  const mobileLabelIndexes = new Set(
+    Array.from({ length: mobileLabelCount }, (_, index) =>
+      mobileLabelCount <= 1
+        ? 0
+        : Math.round(
+            (index * (chartLabels.length - 1)) /
+              (mobileLabelCount - 1),
+          ),
+    ),
+  );
+
   return (
     <section className="rounded-2xl border border-[#e3e9f2] bg-white p-4 shadow-sm sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -127,11 +156,13 @@ export function MovementChart({
           <select
             aria-label="Período do gráfico"
             value={period}
-            onChange={(event) =>
+            onChange={(event) => {
+              setSelectedPoint(null);
+
               onPeriodChange?.(
                 event.target.value as MovementChartPeriod,
-              )
-            }
+              );
+            }}
             className="rounded-full border border-[#dfe6f0] bg-white px-3 py-2 text-xs text-[#34435d] outline-none sm:text-sm"
           >
             <option value="7">Últimos 7 dias</option>
@@ -152,6 +183,7 @@ export function MovementChart({
                 className="size-2.5 rounded-full"
                 style={{ backgroundColor: item.color }}
               />
+
               {item.name}
             </div>
           ))}
@@ -255,10 +287,37 @@ export function MovementChart({
                     key={`${point.x}-${pointIndex}`}
                     cx={point.x}
                     cy={point.y}
-                    r="4.5"
+                    r={selectedPoint === pointIndex ? 6 : 4.5}
                     fill="white"
                     stroke={item.color}
                     strokeWidth="3"
+                    className="cursor-pointer outline-none"
+                    tabIndex={hasCustomData ? 0 : -1}
+                    role={hasCustomData ? "button" : undefined}
+                    aria-label={
+                      hasCustomData
+                        ? `${chartLabels[pointIndex]}: ${item.name}, ${point.value}`
+                        : undefined
+                    }
+                    onPointerEnter={() => {
+                      if (hasCustomData) {
+                        setSelectedPoint(pointIndex);
+                      }
+                    }}
+                    onClick={() => {
+                      if (hasCustomData) {
+                        setSelectedPoint(pointIndex);
+                      }
+                    }}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "Enter" ||
+                        event.key === " "
+                      ) {
+                        event.preventDefault();
+                        setSelectedPoint(pointIndex);
+                      }
+                    }}
                   >
                     {hasCustomData && (
                       <title>
@@ -271,20 +330,87 @@ export function MovementChart({
             );
           })}
 
-          {chartLabels.map((day, index) => (
-            <text
-              key={`${day}-${index}`}
-              x={chartXs[index]}
-              y="212"
-              textAnchor="middle"
-              fill="#475569"
-              fontSize="13"
-            >
-              {day}
-            </text>
-          ))}
+          {chartLabels.map((day, index) => {
+            const showDesktopLabel = shouldShowLabel(
+              index,
+              chartLabels.length,
+              desktopLabelStep,
+            );
+
+            const showMobileLabel = mobileLabelIndexes.has(index);
+
+            return (
+              <g key={`${day}-${index}`}>
+                {showDesktopLabel && (
+                  <text
+                    x={chartXs[index]}
+                    y="212"
+                    textAnchor="middle"
+                    fill="#475569"
+                    fontSize="13"
+                    className="hidden sm:block"
+                  >
+                    {day}
+                  </text>
+                )}
+
+                {showMobileLabel && (
+                  <text
+                    x={chartXs[index]}
+                    y="212"
+                    textAnchor="middle"
+                    fill="#475569"
+                    fontSize="14"
+                    fontWeight="600"
+                    className="sm:hidden"
+                  >
+                    {day}
+                  </text>
+                )}
+              </g>
+            );
+          })}
         </svg>
       </div>
+
+      {hasCustomData && selectedPoint !== null && (
+        <div
+          className="mt-3 rounded-xl border border-[#e3e9f2] bg-[#f8faff] p-3"
+          aria-live="polite"
+        >
+          <p className="mb-2 text-sm font-semibold text-[#10213f]">
+            {chartLabels[selectedPoint]}
+          </p>
+
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {chartSeries.map((item) => (
+              <div
+                key={item.name}
+                className="flex items-center gap-2 text-xs text-slate-600"
+              >
+                <span
+                  className="size-2.5 rounded-full"
+                  style={{ backgroundColor: item.color }}
+                />
+
+                <span>{item.name}:</span>
+
+                <strong className="text-[#10213f]">
+                  {item.points[selectedPoint].value.toLocaleString(
+                    "pt-BR",
+                  )}
+                </strong>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {hasCustomData && selectedPoint === null && (
+        <p className="mt-3 text-center text-xs text-slate-400">
+          Selecione um ponto do gráfico para ver os detalhes do dia.
+        </p>
+      )}
     </section>
   );
 }

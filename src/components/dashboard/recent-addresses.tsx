@@ -1,11 +1,11 @@
 
 import { ArrowRight, MapPin, Package } from "lucide-react";
-
 import type { Product } from "@/types/product";
 
 interface RecentAddressesProps {
   products?: Product[];
   loading?: boolean;
+  onViewAll?: () => void;
 }
 
 function formatTime(date: string) {
@@ -31,8 +31,9 @@ function formatTime(date: string) {
 }
 
 export function RecentAddresses({
-  products=[],
+  products = [],
   loading = false,
+  onViewAll,
 }: RecentAddressesProps) {
   const recentAddresses = [...products]
     .sort(
@@ -40,14 +41,13 @@ export function RecentAddresses({
         new Date(b.createdAt).getTime() -
         new Date(a.createdAt).getTime(),
     )
-    .slice(0, 3);
+    .slice(0, 5);
 
   return (
     <section className="rounded-2xl border border-[#e3e9f2] bg-white p-4 shadow-sm sm:p-5">
       <div className="flex items-center justify-between gap-2 border-b border-[#e8edf4] pb-4">
         <div className="flex items-center gap-3">
           <MapPin size={25} className="text-[#0969e8]" fill="#0969e8" />
-
           <h2 className="text-base font-bold text-[#10213f] sm:text-xl">
             Endereços Recentes
           </h2>
@@ -55,6 +55,7 @@ export function RecentAddresses({
 
         <button
           type="button"
+          onClick={onViewAll}
           className="flex shrink-0 items-center gap-1 rounded-md text-xs font-semibold text-[#0969e8] transition-colors hover:text-[#0754b8] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0969e8] sm:text-sm"
         >
           Ver todos

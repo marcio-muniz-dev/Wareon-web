@@ -387,6 +387,7 @@ export default function Home() {
                 <RecentAddresses
                   products={products}
                   loading={loading}
+                  onViewAll={() => handleActiveItemChange("Estoque")}
                 />
               </section>
 
